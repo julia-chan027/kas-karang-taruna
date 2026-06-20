@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KasTar Pinky 💕 - Laporan Kas Karang Taruna</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Poppins', sans-serif; }
+  .ktp-btn { transition: all 0.15s ease; cursor: pointer; border: none; font-family: inherit; }
+  .ktp-btn:hover { transform: translateY(-2px); }
+  .ktp-btn:active { transform: translateY(0) scale(0.97); }
+  .ktp-input { font-family: inherit; outline: none; border: 2px solid #ffb3d1; border-radius: 14px; padding: 10px 14px; font-size: 14px; width: 100%; transition: border-color 0.15s; background: #fff; }
+  .ktp-input:focus { border-color: #ff5c8a; }
+  .ktp-row:hover { background: #fff0f6 !important; }
+  ::-webkit-scrollbar { height: 8px; width: 8px; }
+  ::-webkit-scrollbar-thumb { background: #ffb3d1; border-radius: 10px; }
+  @keyframes fall { 0% { transform: translateY(-20px) translateX(0) rotate(0deg); opacity:0.9 } 100% { transform: translateY(620px) translateX(var(--drift)) rotate(360deg); opacity:0.3 } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+
+const { useState, useEffect, useMemo } = React;
+
+const MONTHS = ['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER'];
+
+// ============================================================
+// CARA UPDATE DATA KAS (PANDUAN UNTUK JULIA / BENDAHARA)
+// ============================================================
+// 1. Edit data bulan yang sudah ada, atau tambah transaksi baru
+//    di dalam array "transaksi" pada bulan yang sesuai.
+// 2. Format satu transaksi:
+//    { id: 'unik-bebas', tanggal: 'YYYY-MM-DD', ket: 'Nama/keterangan', masuk: 0, keluar: 0 }
+//    - "id" harus unik, bebas pakai apa saja asal tidak sama dengan yang lain
+//    - "masuk" diisi kalau itu pemasukan, "keluar" diisi kalau itu pengeluaran
+//    - yang tidak terpakai isi 0 (jangan dihapus fieldnya)
+// 3. Untuk membuka bulan baru, tambahkan blok baru, contoh:
+//    JULI: { saldo_awal: 2000000, transaksi: [] },
+//    (saldo_awal JULI = saldo akhir bulan JUNI)
+// 4. Setelah selesai edit, naikkan DATA_VERSION di bawah ini +1.
+//    Ini WAJIB supaya browser semua orang otomatis pakai data baru
+//    (bukan data lama yang tersimpan di device masing-masing).
+// 5. Simpan file ini, lalu upload ulang ke GitHub (commit changes).
+//    Tunggu 1-2 menit, link website otomatis menampilkan data terbaru.
+// ============================================================
+
+const DATA_VERSION = 1; // <-- naikkan angka ini setiap kali update data (1 -> 2 -> 3 dst)
+
+const INITIAL_DATA = {
+  JANUARI: { saldo_awal: 1590500, transaksi: [
+    { id: 'j1', tanggal: '2026-01-13', ket: 'Cemara', masuk: 21000, keluar: 0 },
+    { id: 'j2', tanggal: '2026-01-13', ket: 'Akasia', masuk: 30000, keluar: 0 },
+    { id: 'j3', tanggal: '2026-01-13', ket: 'Pinang', masuk: 32000, keluar: 0 },
+  ]},
+  FEBRUARI: { saldo_awal: 1673500, transaksi: [
+    { id: 'f1', tanggal: '2026-02-16', ket: 'Cemara', masuk: 20000, keluar: 0 },
+    { id: 'f2', tanggal: '2026-02-16', ket: 'Akasia', masuk: 30000, keluar: 0 },
+    { id: 'f3', tanggal: '2026-02-16', ket: 'Pinang', masuk: 31000, keluar: 0 },
+  ]},
+  MARET: { saldo_awal: 1754500, transaksi: [
+    { id: 'm1', tanggal: '2026-03-24', ket: 'Cemara', masuk: 20000, keluar: 0 },
+    { id: 'm2', tanggal: '2026-03-24', ket: 'Akasia', masuk: 30000, keluar: 0 },
+    { id: 'm3', tanggal: '2026-03-24', ket: 'Pinang', masuk: 31000, keluar: 0 },
+  ]},
+  APRIL: { saldo_awal: 1835500, transaksi: [
+    { id: 'a1', tanggal: '2026-04-22', ket: 'Cemara', masuk: 20000, keluar: 0 },
+    { id: 'a2', tanggal: '2026-04-22', ket: 'Akasia', masuk: 29000, keluar: 0 },
+    { id: 'a3', tanggal: '2026-04-22', ket: 'Pinang', masuk: 31000, keluar: 0 },
+  ]},
+  MEI: { saldo_awal: 1915500, transaksi: [
+    { id: 'me1', tanggal: '2026-05-13', ket: 'Cemara', masuk: 20000, keluar: 0 },
+    { id: 'me2', tanggal: '2026-05-13', ket: 'Akasia', masuk: 29000, keluar: 0 },
+    { id: 'me3', tanggal: '2026-05-13', ket: 'Pinang', masuk: 31000, keluar: 0 },
+  ]},
+  JUNI: { saldo_awal: 1995500, transaksi: [
+    { id: 'ju1', tanggal: '2026-06-14', ket: 'Print out naskah Drama 17 Agustus', masuk: 0, keluar: 8000 },
+  ]},
+};
+
+const PIN_CODE = '0806';
+const STORAGE_KEY = 'kastar_pinky_data_v1';
+const VERSION_KEY = 'kastar_pinky_version';
+
+const rupiah = (n) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+const fmtDate = (iso) => {
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+function monthTotals(month) {
+  const masuk = month.transaksi.reduce((s, t) => s + (Number(t.masuk) || 0), 0);
+  const keluar = month.transaksi.reduce((s, t) => s + (Number(t.keluar) || 0), 0);
+  const saldoAkhir = month.saldo_awal + masuk - keluar;
+  return { masuk, keluar, saldoAkhir };
+}
+
+function loadData() {
+  try {
+    const savedVersion = Number(localStorage.getItem(VERSION_KEY) || '0');
+    if (savedVersion >= DATA_VERSION) {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    }
+  } catch (e) {}
+  // DATA_VERSION baru (atau belum ada data tersimpan) -> pakai INITIAL_DATA terbaru dari file ini
+  return INITIAL_DATA;
+}
+function saveData(d) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+    localStorage.setItem(VERSION_KEY, String(DATA_VERSION));
+  } catch (e) {}
+}
+
+function Sakura({ n = 14 }) {
+  const petals = useMemo(() => Array.from({ length: n }, (_, i) => ({
+    id: i,
+    left: Math.random() * 100,
+    delay: Math.random() * 8,
+    duration: 7 + Math.random() * 6,
+    size: 10 + Math.random() * 10,
+    drift: (Math.random() - 0.5) * 80,
+  })), [n]);
+  return (
+    <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
+      {petals.map(p => (
+        <div key={p.id} style={{
+          position: 'absolute', top: -20, left: p.left + '%',
+          width: p.size, height: p.size, borderRadius: '0 50% 50% 50%',
+          background: 'linear-gradient(135deg, #ffd3e6, #ff9ec7)',
+          animation: `fall ${p.duration}s linear ${p.delay}s infinite`,
+          '--drift': p.drift + 'px',
+        }} />
+      ))}
+    </div>
+  );
+}
+
+function ChibiMascot({ mood = 'happy', size = 64 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" style={{ flexShrink: 0 }}>
+      <ellipse cx="50" cy="58" rx="34" ry="30" fill="#fff0f6" stroke="#ff85b3" strokeWidth="2.5" />
+      <path d="M22 45 Q18 20 35 18 Q50 8 65 18 Q82 20 78 45" fill="#ffb3d1" stroke="#ff85b3" strokeWidth="2.5" />
+      <circle cx="20" cy="42" r="9" fill="#ffb3d1" stroke="#ff85b3" strokeWidth="2.5" />
+      <circle cx="80" cy="42" r="9" fill="#ffb3d1" stroke="#ff85b3" strokeWidth="2.5" />
+      <circle cx="36" cy="54" r="5.5" fill="#5c3a4a" />
+      <circle cx="64" cy="54" r="5.5" fill="#5c3a4a" />
+      <circle cx="34" cy="52" r="1.6" fill="#fff" />
+      <circle cx="62" cy="52" r="1.6" fill="#fff" />
+      <ellipse cx="26" cy="62" rx="6" ry="4" fill="#ffc2d6" opacity="0.8" />
+      <ellipse cx="74" cy="62" rx="6" ry="4" fill="#ffc2d6" opacity="0.8" />
+      {mood === 'happy' ? (
+        <path d="M42 66 Q50 74 58 66" stroke="#5c3a4a" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      ) : (
+        <ellipse cx="50" cy="68" rx="5" ry="6" fill="#5c3a4a" />
+      )}
+      <path d="M50 30 L53 36 L59 37 L54 41 L56 47 L50 43 L44 47 L46 41 L41 37 L47 36 Z" fill="#ffe066" stroke="#ffb703" strokeWidth="1" />
+    </svg>
+  );
+}
+
+function LineChartCanvas({ chartData }) {
+  const ref = React.useRef(null);
+  const chartRef = React.useRef(null);
+  useEffect(() => {
+    if (chartRef.current) chartRef.current.destroy();
+    chartRef.current = new Chart(ref.current, {
+      type: 'line',
+      data: {
+        labels: chartData.map(d => d.bulan),
+        datasets: [{
+          label: 'Saldo akhir',
+          data: chartData.map(d => d.saldo),
+          borderColor: '#ff5c8a',
+          backgroundColor: '#ff5c8a',
+          tension: 0.35,
+          pointRadius: 5,
+          pointBackgroundColor: '#ff5c8a',
+          pointBorderColor: '#fff',
+          pointBorderWidth: 2,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => rupiah(ctx.parsed.y) } } },
+        scales: {
+          x: { grid: { color: '#ffe3ef' }, ticks: { color: '#a64d79', font: { size: 12 } } },
+          y: { grid: { color: '#ffe3ef' }, ticks: { color: '#a64d79', font: { size: 11 }, callback: (v) => (v/1000).toFixed(0) + 'k' } }
+        }
+      }
+    });
+    return () => { if (chartRef.current) chartRef.current.destroy(); };
+  }, [chartData]);
+  return <div style={{ position: 'relative', height: 220, width: '100%' }}><canvas ref={ref} role="img" aria-label="Grafik saldo per bulan"></canvas></div>;
+}
+
+function BarChartCanvas({ chartData }) {
+  const ref = React.useRef(null);
+  const chartRef = React.useRef(null);
+  useEffect(() => {
+    if (chartRef.current) chartRef.current.destroy();
+    chartRef.current = new Chart(ref.current, {
+      type: 'bar',
+      data: {
+        labels: chartData.map(d => d.bulan),
+        datasets: [
+          { label: 'Pemasukan', data: chartData.map(d => d.pemasukan), backgroundColor: '#7fdbb1', borderRadius: 6 },
+          { label: 'Pengeluaran', data: chartData.map(d => d.pengeluaran), backgroundColor: '#ff9eb5', borderRadius: 6 },
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ctx.dataset.label + ': ' + rupiah(ctx.parsed.y) } } },
+        scales: {
+          x: { grid: { color: '#ffe3ef' }, ticks: { color: '#a64d79', font: { size: 12 } } },
+          y: { grid: { color: '#ffe3ef' }, ticks: { color: '#a64d79', font: { size: 11 }, callback: (v) => (v/1000).toFixed(0) + 'k' } }
+        }
+      }
+    });
+    return () => { if (chartRef.current) chartRef.current.destroy(); };
+  }, [chartData]);
+  return <div style={{ position: 'relative', height: 180, width: '100%' }}><canvas ref={ref} role="img" aria-label="Grafik pemasukan dan pengeluaran per bulan"></canvas></div>;
+}
+
+function App() {
+  const [data, setData] = useState(loadData());
+  const [activeMonth, setActiveMonth] = useState('JANUARI');
+  const [unlocked, setUnlocked] = useState(false);
+  const [showPinModal, setShowPinModal] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newTx, setNewTx] = useState({ tanggal: '2026-06-20', ket: '', masuk: '', keluar: '' });
+  const [toast, setToast] = useState(null);
+
+  const persist = (next) => { setData(next); saveData(next); };
+
+  const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(null), 2200); };
+
+  const activeMonths = MONTHS.filter(m => data[m]);
+
+  const chartData = useMemo(() => activeMonths.map(m => {
+    const t = monthTotals(data[m]);
+    return { bulan: m.slice(0, 3), saldo: t.saldoAkhir, pemasukan: t.masuk, pengeluaran: t.keluar };
+  }), [data, activeMonths]);
+
+  const overall = useMemo(() => {
+    const totalMasuk = activeMonths.reduce((s, m) => s + monthTotals(data[m]).masuk, 0);
+    const totalKeluar = activeMonths.reduce((s, m) => s + monthTotals(data[m]).keluar, 0);
+    const lastMonth = activeMonths[activeMonths.length - 1];
+    const saldoSekarang = lastMonth ? monthTotals(data[lastMonth]).saldoAkhir : 0;
+    return { totalMasuk, totalKeluar, saldoSekarang };
+  }, [data, activeMonths]);
+
+  const current = data[activeMonth];
+  const currentTotals = current ? monthTotals(current) : { masuk: 0, keluar: 0, saldoAkhir: 0 };
+
+  const tryUnlock = () => {
+    if (pinInput === PIN_CODE) {
+      setUnlocked(true); setShowPinModal(false); setPinInput(''); setPinError(false);
+      showToast('Mode bendahara aktif! ✨');
+    } else { setPinError(true); }
+  };
+
+  const lock = () => { setUnlocked(false); setShowAddForm(false); showToast('Terkunci kembali 🔒'); };
+
+  const addTransaction = () => {
+    if (!newTx.ket.trim()) { showToast('Isi keterangan dulu ya!'); return; }
+    const masuk = Number(newTx.masuk) || 0;
+    const keluar = Number(newTx.keluar) || 0;
+    if (masuk === 0 && keluar === 0) { showToast('Isi nominal pemasukan atau pengeluaran!'); return; }
+    const tx = { id: 'tx_' + Date.now(), tanggal: newTx.tanggal, ket: newTx.ket.trim(), masuk, keluar };
+    persist({ ...data, [activeMonth]: { ...current, transaksi: [...current.transaksi, tx] } });
+    setNewTx({ tanggal: newTx.tanggal, ket: '', masuk: '', keluar: '' });
+    setShowAddForm(false);
+    showToast('Transaksi ditambahkan! 💖');
+  };
+
+  const deleteTransaction = (id) => {
+    persist({ ...data, [activeMonth]: { ...current, transaksi: current.transaksi.filter(t => t.id !== id) } });
+    showToast('Transaksi dihapus');
+  };
+
+  const addNextMonth = () => {
+    const idx = MONTHS.indexOf(activeMonths[activeMonths.length - 1]);
+    const nextMonthName = MONTHS[idx + 1];
+    if (!nextMonthName) { showToast('Sudah Desember, tidak ada bulan lagi!'); return; }
+    const prevSaldo = monthTotals(data[activeMonths[activeMonths.length - 1]]).saldoAkhir;
+    const next = { ...data, [nextMonthName]: { saldo_awal: prevSaldo, transaksi: [] } };
+    persist(next);
+    setActiveMonth(nextMonthName);
+    showToast(`Bulan ${nextMonthName} dibuka! 🌸`);
+  };
+
+  const thStyle = { textAlign: 'left', padding: '10px 16px', fontSize: 12, color: '#a64d79', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4 };
+  const tdStyle = { padding: '10px 16px', color: '#5c3a4a' };
+
+  return (
+    <div style={{
+      fontFamily: "'Poppins', 'Segoe UI', sans-serif",
+      background: 'linear-gradient(160deg, #fff0f6 0%, #ffe3ef 40%, #ffd6e8 100%)',
+      minHeight: '100vh', position: 'relative', paddingBottom: 60,
+    }}>
+      <Sakura n={16} />
+      <div style={{ position: 'relative', zIndex: 1, maxWidth: 920, margin: '0 auto', padding: '32px 20px 0' }}>
+
+        <div style={{ textAlign: 'center', marginBottom: 28 }}>
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 14, marginBottom: 6 }}>
+            <ChibiMascot mood="happy" size={70} />
+            <div style={{ textAlign: 'left' }}>
+              <h1 style={{ fontFamily: "'Quicksand', sans-serif", fontWeight: 800, fontSize: 34, margin: 0, color: '#d6336c', letterSpacing: 0.5, textShadow: '2px 2px 0 #fff, 0 0 18px rgba(255,179,209,0.6)' }}>
+                KasTar Pinky 💕
+              </h1>
+              <p style={{ margin: '2px 0 0', fontSize: 13.5, color: '#a64d79', fontWeight: 500 }}>
+                Laporan Kas Karang Taruna RT 08 RW 06 &middot; Tahun 2026
+              </p>
+            </div>
+          </div>
+          <p style={{ fontSize: 13, color: '#c97aa3', margin: 0 }}>
+            ✨ Dikelola oleh Julia Putri Aulia, Bendahara Kartar ✨
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
+          {unlocked ? (
+            <button className="ktp-btn" onClick={lock} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#ff5c8a', color: '#fff', padding: '8px 16px', borderRadius: 20, fontWeight: 600, fontSize: 13, boxShadow: '0 3px 0 #c2255c' }}>
+              🔓 Mode bendahara aktif &middot; Kunci
+            </button>
+          ) : (
+            <button className="ktp-btn" onClick={() => setShowPinModal(true)} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#fff', color: '#d6336c', padding: '8px 16px', borderRadius: 20, fontWeight: 600, fontSize: 13, border: '2px solid #ffb3d1' }}>
+              🔒 Masuk sebagai bendahara
+            </button>
+          )}
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginBottom: 26 }}>
+          {[
+            { label: 'Saldo saat ini', value: overall.saldoSekarang, bg: '#ffe3ef', text: '#d6336c' },
+            { label: 'Total pemasukan', value: overall.totalMasuk, bg: '#e3fcec', text: '#15803d' },
+            { label: 'Total pengeluaran', value: overall.totalKeluar, bg: '#ffeaea', text: '#c0392b' },
+          ].map((c, i) => (
+            <div key={i} style={{ background: c.bg, borderRadius: 20, padding: '16px 18px', border: '2px solid rgba(255,255,255,0.7)', boxShadow: '0 4px 14px rgba(255,140,180,0.18)' }}>
+              <div style={{ fontSize: 12.5, fontWeight: 600, color: c.text, marginBottom: 6 }}>{c.label}</div>
+              <div style={{ fontSize: 20, fontWeight: 700, color: c.text, fontFamily: "'Quicksand', sans-serif" }}>{rupiah(c.value)}</div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ background: '#fff', borderRadius: 24, padding: '20px 18px', marginBottom: 26, border: '2px solid #ffd6e8', boxShadow: '0 6px 20px rgba(255,140,180,0.15)' }}>
+          <h3 style={{ margin: '0 0 12px', color: '#d6336c', fontFamily: "'Quicksand', sans-serif", fontWeight: 700, fontSize: 16 }}>✨ Grafik saldo per bulan</h3>
+          <LineChartCanvas chartData={chartData} />
+          <div style={{ marginTop: 10 }}>
+            <BarChartCanvas chartData={chartData} />
+          </div>
+          <div style={{ display: 'flex', gap: 16, justifyContent: 'center', marginTop: 8, fontSize: 12, color: '#a64d79' }}>
+            <span>🟢 Pemasukan</span>
+            <span>🌸 Pengeluaran</span>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6, marginBottom: 18 }}>
+          {activeMonths.map(m => (
+            <button key={m} className="ktp-btn" onClick={() => setActiveMonth(m)} style={{
+              flexShrink: 0, padding: '9px 18px', borderRadius: 16, fontSize: 13, fontWeight: 600,
+              background: activeMonth === m ? '#ff5c8a' : '#fff',
+              color: activeMonth === m ? '#fff' : '#d6336c',
+              border: activeMonth === m ? 'none' : '2px solid #ffd6e8',
+              boxShadow: activeMonth === m ? '0 3px 0 #c2255c' : 'none',
+            }}>{m.slice(0,3)}</button>
+          ))}
+          {unlocked && activeMonths.length < 12 && (
+            <button className="ktp-btn" onClick={addNextMonth} style={{ flexShrink: 0, padding: '9px 16px', borderRadius: 16, fontSize: 13, fontWeight: 600, background: '#fff8fa', color: '#ff5c8a', border: '2px dashed #ffb3d1' }}>
+              + Bulan baru
+            </button>
+          )}
+        </div>
+
+        <div style={{ background: '#fff', borderRadius: 24, border: '2px solid #ffd6e8', boxShadow: '0 6px 20px rgba(255,140,180,0.15)', overflow: 'hidden', marginBottom: 24 }}>
+          <div style={{ background: 'linear-gradient(120deg, #ffd6e8, #ffe9f1)', padding: '16px 22px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <h2 style={{ margin: 0, fontFamily: "'Quicksand', sans-serif", color: '#d6336c', fontSize: 19, fontWeight: 700 }}>{activeMonth} 2026</h2>
+              <p style={{ margin: '2px 0 0', fontSize: 12.5, color: '#a64d79' }}>Saldo awal: <strong>{rupiah(current.saldo_awal)}</strong></p>
+            </div>
+            {unlocked && (
+              <button className="ktp-btn" onClick={() => setShowAddForm(s => !s)} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#ff5c8a', color: '#fff', padding: '9px 16px', borderRadius: 14, fontWeight: 600, fontSize: 13, boxShadow: '0 3px 0 #c2255c' }}>
+                + Tambah transaksi
+              </button>
+            )}
+          </div>
+
+          {showAddForm && unlocked && (
+            <div style={{ padding: '16px 22px', background: '#fff8fa', borderBottom: '2px solid #ffe3ef' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr 1fr 1fr', gap: 10, marginBottom: 10 }}>
+                <input className="ktp-input" type="date" value={newTx.tanggal} onChange={e => setNewTx({ ...newTx, tanggal: e.target.value })} />
+                <input className="ktp-input" type="text" placeholder="Keterangan" value={newTx.ket} onChange={e => setNewTx({ ...newTx, ket: e.target.value })} />
+                <input className="ktp-input" type="number" placeholder="Pemasukan" value={newTx.masuk} onChange={e => setNewTx({ ...newTx, masuk: e.target.value })} />
+                <input className="ktp-input" type="number" placeholder="Pengeluaran" value={newTx.keluar} onChange={e => setNewTx({ ...newTx, keluar: e.target.value })} />
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="ktp-btn" onClick={addTransaction} style={{ background: '#ff5c8a', color: '#fff', padding: '9px 18px', borderRadius: 12, fontWeight: 600, fontSize: 13 }}>Simpan transaksi</button>
+                <button className="ktp-btn" onClick={() => setShowAddForm(false)} style={{ background: '#fff', color: '#a64d79', padding: '9px 18px', borderRadius: 12, fontWeight: 600, fontSize: 13, border: '2px solid #ffd6e8' }}>Batal</button>
+              </div>
+            </div>
+          )}
+
+          <div style={{ overflowX: 'auto', padding: '8px 0' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5 }}>
+              <thead>
+                <tr style={{ background: '#fff0f6' }}>
+                  <th style={thStyle}>Tanggal</th>
+                  <th style={thStyle}>Keterangan</th>
+                  <th style={{ ...thStyle, textAlign: 'right' }}>Pemasukan</th>
+                  <th style={{ ...thStyle, textAlign: 'right' }}>Pengeluaran</th>
+                  {unlocked && <th style={{ ...thStyle, width: 40 }}></th>}
+                </tr>
+              </thead>
+              <tbody>
+                <tr style={{ background: '#fffafc' }}>
+                  <td style={tdStyle} colSpan={unlocked ? 4 : 3}><em style={{ color: '#c97aa3' }}>Saldo awal bulan</em></td>
+                  <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 600, color: '#a64d79' }}>{rupiah(current.saldo_awal)}</td>
+                </tr>
+                {current.transaksi.map((t) => (
+                  <tr key={t.id} className="ktp-row" style={{ borderTop: '1px solid #ffe9f1' }}>
+                    <td style={tdStyle}>{fmtDate(t.tanggal)}</td>
+                    <td style={tdStyle}>{t.ket}</td>
+                    <td style={{ ...tdStyle, textAlign: 'right', color: '#15803d', fontWeight: t.masuk ? 600 : 400 }}>{t.masuk ? rupiah(t.masuk) : '—'}</td>
+                    <td style={{ ...tdStyle, textAlign: 'right', color: '#c0392b', fontWeight: t.keluar ? 600 : 400 }}>{t.keluar ? rupiah(t.keluar) : '—'}</td>
+                    {unlocked && (
+                      <td style={{ ...tdStyle, textAlign: 'center' }}>
+                        <button onClick={() => deleteTransaction(t.id)} className="ktp-btn" style={{ background: 'transparent', color: '#ff5c8a', padding: 4, borderRadius: 8 }} aria-label="Hapus">🗑</button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+                {current.transaksi.length === 0 && (
+                  <tr><td colSpan={unlocked ? 5 : 4} style={{ ...tdStyle, textAlign: 'center', color: '#c97aa3', padding: '20px 12px' }}>Belum ada transaksi bulan ini 🌷</td></tr>
+                )}
+              </tbody>
+              <tfoot>
+                <tr style={{ background: '#ffe3ef', fontWeight: 700 }}>
+                  <td style={tdStyle} colSpan={2}>TOTAL</td>
+                  <td style={{ ...tdStyle, textAlign: 'right', color: '#15803d' }}>{rupiah(currentTotals.masuk)}</td>
+                  <td style={{ ...tdStyle, textAlign: 'right', color: '#c0392b' }}>{rupiah(currentTotals.keluar)}</td>
+                  {unlocked && <td></td>}
+                </tr>
+                <tr style={{ background: '#fff0f6' }}>
+                  <td style={{ ...tdStyle, color: '#d6336c', fontWeight: 700 }} colSpan={unlocked ? 4 : 3}>Saldo akhir bulan {activeMonth.toLowerCase()}</td>
+                  <td style={{ ...tdStyle, textAlign: 'right', color: '#d6336c', fontWeight: 800, fontSize: 14.5 }}>{rupiah(currentTotals.saldoAkhir)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        <p style={{ textAlign: 'center', fontSize: 12, color: '#c97aa3' }}>
+          📅 Data tersimpan otomatis di browser ini &middot; Karang Taruna RT 08 RW 06
+        </p>
+      </div>
+
+      {showPinModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(214,51,108,0.25)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }} onClick={() => setShowPinModal(false)}>
+          <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 24, padding: '28px 26px', width: 320, border: '3px solid #ffb3d1', boxShadow: '0 10px 30px rgba(214,51,108,0.3)', position: 'relative' }}>
+            <button onClick={() => setShowPinModal(false)} className="ktp-btn" style={{ position: 'absolute', top: 14, right: 14, background: 'transparent', color: '#c97aa3', padding: 4, fontSize: 16 }}>✕</button>
+            <div style={{ textAlign: 'center', marginBottom: 12 }}><ChibiMascot mood="serious" size={60} /></div>
+            <h3 style={{ textAlign: 'center', margin: '0 0 4px', color: '#d6336c', fontFamily: "'Quicksand', sans-serif" }}>Khusus bendahara</h3>
+            <p style={{ textAlign: 'center', fontSize: 12.5, color: '#a64d79', margin: '0 0 16px' }}>Masukkan PIN untuk tambah/hapus transaksi</p>
+            <input className="ktp-input" type="password" inputMode="numeric" placeholder="PIN" value={pinInput}
+              onChange={e => { setPinInput(e.target.value); setPinError(false); }}
+              onKeyDown={e => e.key === 'Enter' && tryUnlock()}
+              style={{ textAlign: 'center', fontSize: 18, letterSpacing: 4, marginBottom: 10 }} autoFocus />
+            {pinError && <p style={{ color: '#e03131', fontSize: 12, textAlign: 'center', margin: '0 0 10px' }}>PIN salah, coba lagi ya!</p>}
+            <button className="ktp-btn" onClick={tryUnlock} style={{ width: '100%', background: '#ff5c8a', color: '#fff', padding: '11px', borderRadius: 14, fontWeight: 700, fontSize: 14, boxShadow: '0 3px 0 #c2255c' }}>Masuk</button>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', background: '#fff', color: '#d6336c', padding: '11px 22px', borderRadius: 20, border: '2px solid #ffb3d1', fontSize: 13.5, fontWeight: 600, boxShadow: '0 6px 18px rgba(214,51,108,0.25)', zIndex: 60 }}>
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
